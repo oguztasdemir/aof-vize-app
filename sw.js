@@ -1,4 +1,4 @@
-const CACHE_NAME = "aof-vize-pwa-v2";
+const CACHE_NAME = "aof-vize-pwa-v3";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./data.js", "./past_exams.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (e) => {

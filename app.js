@@ -77,6 +77,22 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
+  function formatStem(s) {
+    let h = escHtml(s);
+    // Format graph edge pairs like S→A: 6 as readable monospace pills
+    h = h.replace(/([A-Z]\s*(?:→|-&gt;)\s*[A-Z]\s*:\s*\d+)/g, '<span class="edge-pill">$1</span>');
+    // Put Roman numeral list items (I., II., III., IV.) on separate lines
+    h = h.replace(/\s+(II\.|III\.|IV\.|V\.)\s+/g, "<br><strong>$1</strong> ");
+    h = h.replace(/(^|\s)(I\.)\s+/g, "$1<br><strong>I.</strong> ");
+    // Separate final question sentence cleanly if multi-sentence
+    const sentences = h.split(/(?<=\.)\s+(?=[^<]*\?)/);
+    if (sentences.length > 1) {
+      const last = sentences.pop();
+      h = sentences.join(" ") + '<span class="q-ask">' + last + "</span>";
+    }
+    return h;
+  }
+
   function getCourse(id) {
     return COURSES.find((c) => c.id === id);
   }
@@ -657,31 +673,33 @@
       `
       : "";
 
-    const opticBtns = qz.questions
+    const dotBtns = qz.questions
       .map((item, i) => {
         const ans = qz.answers[i];
         let cls = "";
         if (i === idx) cls += " current";
-        if (qz.flags[i]) cls += " flagged";
         if (ans) cls += ans === item.answer ? " p-correct" : " p-wrong";
-        return `<button class="optic-btn ${cls}" data-jump="${i}">${i + 1}</button>`;
+        return `<button class="q-dot ${cls}" data-jump="${i}">${i + 1}</button>`;
       })
       .join("");
 
     return `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-        <button class="btn btn-sm" id="btn-quit-quiz">← Çık</button>
-        <div style="font-weight:700;font-size:13.5px">${course ? course.name + " • " : ""}${escHtml(qz.title)}</div>
-        <div>
-          ${
-            qz.mode === "exam"
-              ? `<span class="timer-pill ${qz.remainingSec <= 300 ? "danger" : ""}" id="quiz-timer">⏱️ ${formatTime(qz.remainingSec)}</span>`
-              : `<span class="badge badge-primary">⚡ Anında Öğren</span>`
-          }
-        </div>
-      </div>
-
       <div class="quiz-layout">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+          <button class="btn btn-sm" id="btn-quit-quiz">← Çık</button>
+          <div style="font-weight:700;font-size:13.5px">${course ? course.name + " • " : ""}${escHtml(qz.title)}</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            ${
+              qz.mode === "exam"
+                ? `<span class="timer-pill ${qz.remainingSec <= 300 ? "danger" : ""}" id="quiz-timer">⏱️ ${formatTime(qz.remainingSec)}</span>`
+                : ""
+            }
+            <button class="btn btn-success btn-sm" id="btn-finish-side">✅ Bitir</button>
+          </div>
+        </div>
+
+        <div class="quiz-progress-dots">${dotBtns}</div>
+
         <div class="quiz-card">
           <div class="quiz-meta">
             <div style="display:flex;align-items:center;gap:6px">
@@ -689,12 +707,12 @@
               <span class="badge badge-neutral">Ünite ${q.unit || 1}</span>
             </div>
             <div style="display:flex;gap:6px">
-
+              ${!picked ? `<button class="btn btn-sm" id="btn-reveal">👁️ Cevabı Gör</button>` : ""}
               <button class="btn btn-sm" id="btn-flag">${isFlagged ? "🚩" : "🏳️"}</button>
             </div>
           </div>
 
-          <div class="q-stem">${escHtml(q.question)}</div>
+          <div class="q-stem">${formatStem(q.question)}</div>
           ${q.code ? `<pre class="code-block"><code>${escCode(q.code)}</code></pre>` : ""}
 
           <div class="options-list">${optionsHtml}</div>
@@ -702,7 +720,7 @@
 
           <div class="quiz-footer">
             <button class="btn" id="btn-prev" ${idx === 0 ? "disabled" : ""}>← Önceki</button>
-            <div style="font-size:12px;color:var(--text-muted)"><span style="color:var(--success);font-weight:800">✔ ${qz.questions.filter((it, i) => qz.answers[i] === it.answer).length}</span> • <span style="color:var(--danger);font-weight:800">✘ ${qz.questions.filter((it, i) => qz.answers[i] && qz.answers[i] !== it.answer).length}</span> • <strong>${answeredCount}/${qz.questions.length}</strong></div>
+            <div style="font-size:12.5px;color:var(--text-muted)"><span style="color:var(--success);font-weight:800">✔ ${qz.questions.filter((it, i) => qz.answers[i] === it.answer).length}</span> • <span style="color:var(--danger);font-weight:800">✘ ${qz.questions.filter((it, i) => qz.answers[i] && qz.answers[i] !== it.answer).length}</span> • <strong>${answeredCount}/${qz.questions.length}</strong></div>
             ${
               idx < qz.questions.length - 1
                 ? `<button class="btn btn-primary" id="btn-next">Sonraki →</button>`
@@ -710,18 +728,6 @@
             }
           </div>
         </div>
-
-        <aside class="optic-card">
-          <div class="optic-title">
-            <span>Optik Form</span>
-            <span style="color:var(--text-muted)">${answeredCount}/${qz.questions.length}</span>
-          </div>
-          <div class="optic-grid">${opticBtns}</div>
-          <button class="btn btn-success" style="width:100%" id="btn-finish-side">✅ Sınavı Bitir & Puanla</button>
-          <div class="kbd-hint">
-            <strong>Kısayollar:</strong> <code>A–E</code> şık • <code>←/→</code> gezin • <code>Boşluk</code> temizle
-          </div>
-        </aside>
       </div>
     `;
   }
@@ -966,6 +972,15 @@
     if (clearPick) {
       clearPick.addEventListener("click", () => {
         delete state.quiz.answers[state.quiz.current];
+        render();
+      });
+    }
+
+    const revealBtn = document.getElementById("btn-reveal");
+    if (revealBtn) {
+      revealBtn.addEventListener("click", () => {
+        const q = state.quiz.questions[state.quiz.current];
+        state.quiz.answers[state.quiz.current] = q.answer;
         render();
       });
     }
