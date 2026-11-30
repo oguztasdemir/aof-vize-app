@@ -1,5 +1,5 @@
-const CACHE_NAME = "aof-vize-pwa-v1";
-const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./data.js", "./manifest.json", "./icon.svg"];
+const CACHE_NAME = "aof-vize-pwa-v2";
+const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./data.js", "./past_exams.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));

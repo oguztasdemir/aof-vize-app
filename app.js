@@ -1,6 +1,10 @@
 (() => {
   const STORAGE_KEY = "aof_vize_app_v2";
   const COURSES = window.AOF_DATA || [];
+  (window.AOF_PAST || []).forEach((p) => {
+    const c = COURSES.find((x) => x.id === p.courseId);
+    if (c) c.pastBlocks = p.blocks;
+  });
 
   let store = loadStore();
   let state = {
@@ -78,7 +82,11 @@
   }
 
   function getAllCourseQuestions(course) {
-    return course.blocks.flatMap((b) => b.questions);
+    return course.blocks.concat(course.pastBlocks || []).flatMap((b) => b.questions);
+  }
+
+  function findBlock(course, bid) {
+    return course.blocks.concat(course.pastBlocks || []).find((b) => b.id === bid);
   }
 
   function getCourseStats(course) {
@@ -182,7 +190,6 @@
       if (!picked) {
         blank++;
       } else {
-        if (qz.mode === "exam") recordAnswer(q, picked);
         if (picked === q.answer) {
           correct++;
           unitStats[u].c++;
@@ -541,7 +548,35 @@
       })
       .join("");
 
+    const pastCards = (course.pastBlocks || [])
+      .map((blk) => {
+        const sc = store.blockScores[blk.id];
+        let badge = `<span class="badge badge-warn">📜 Gerçek</span>`;
+        if (sc) {
+          const cls = sc.score >= 50 ? "badge-success" : sc.score >= 35 ? "badge-warn" : "badge-danger";
+          badge = `<span class="badge ${cls}">${sc.score} Puan</span>`;
+        }
+        return `
+          <div class="exam-card" data-start-block="${blk.id}" style="border-left:4px solid var(--warn)">
+            <div>
+              <div class="exam-card-top"><div class="exam-title">${escHtml(blk.title)}</div>${badge}</div>
+              <div class="exam-focus" style="margin-top:6px">${escHtml(blk.focus)}</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);padding-top:8px;border-top:1px solid var(--border)">
+              <span>${blk.questions.length} Soru • Birebir AÖF</span>
+              <span style="color:var(--primary-accent);font-weight:700">Başla →</span>
+            </div>
+          </div>`;
+      })
+      .join("");
+
     return `
+      ${
+        pastCards
+          ? `<div class="section-head" style="margin-top:4px"><div class="section-title">📜 Gerçek Çıkmış Ara Sınavlar</div></div>
+             <div class="exam-grid" style="margin-bottom:22px">${pastCards}</div>`
+          : ""
+      }
       <div style="margin-bottom:14px">
         <button class="btn btn-sm" id="btn-back-home">← Tüm Dersler</button>
       </div>
@@ -589,7 +624,7 @@
     const idx = qz.current;
     const q = qz.questions[idx];
     const picked = qz.answers[idx];
-    const isPracticeRevealed = qz.mode === "practice" && !!picked;
+    const isPracticeRevealed = !!picked;
     const isFlagged = !!qz.flags[idx];
     const answeredCount = Object.keys(qz.answers).length;
 
@@ -628,10 +663,7 @@
         let cls = "";
         if (i === idx) cls += " current";
         if (qz.flags[i]) cls += " flagged";
-        if (ans) {
-          if (qz.mode === "practice") cls += ans === item.answer ? " p-correct" : " p-wrong";
-          else cls += " answered";
-        }
+        if (ans) cls += ans === item.answer ? " p-correct" : " p-wrong";
         return `<button class="optic-btn ${cls}" data-jump="${i}">${i + 1}</button>`;
       })
       .join("");
@@ -657,7 +689,7 @@
               <span class="badge badge-neutral">Ünite ${q.unit || 1}</span>
             </div>
             <div style="display:flex;gap:6px">
-              ${picked && qz.mode === "exam" ? `<button class="btn btn-sm" id="btn-clear-pick">⬜ Boş</button>` : ""}
+
               <button class="btn btn-sm" id="btn-flag">${isFlagged ? "🚩" : "🏳️"}</button>
             </div>
           </div>
@@ -670,7 +702,7 @@
 
           <div class="quiz-footer">
             <button class="btn" id="btn-prev" ${idx === 0 ? "disabled" : ""}>← Önceki</button>
-            <div style="font-size:12px;color:var(--text-muted)"><strong>${answeredCount}/${qz.questions.length}</strong></div>
+            <div style="font-size:12px;color:var(--text-muted)"><span style="color:var(--success);font-weight:800">✔ ${qz.questions.filter((it, i) => qz.answers[i] === it.answer).length}</span> • <span style="color:var(--danger);font-weight:800">✘ ${qz.questions.filter((it, i) => qz.answers[i] && qz.answers[i] !== it.answer).length}</span> • <strong>${answeredCount}/${qz.questions.length}</strong></div>
             ${
               idx < qz.questions.length - 1
                 ? `<button class="btn btn-primary" id="btn-next">Sonraki →</button>`
@@ -883,7 +915,7 @@
       el.addEventListener("click", () => {
         const bid = el.getAttribute("data-start-block");
         const c = getCourse(state.courseId);
-        const blk = c.blocks.find((b) => b.id === bid);
+        const blk = findBlock(c, bid);
         startQuiz({ courseId: c.id, blockId: blk.id, title: blk.title, questions: blk.questions, mode: state.mode });
       });
     });
@@ -922,12 +954,10 @@
         const letter = el.getAttribute("data-pick");
         const qz = state.quiz;
         if (!qz) return;
-        if (qz.mode === "practice" && qz.answers[qz.current]) return;
+        if (qz.answers[qz.current]) return;
         qz.answers[qz.current] = letter;
-        if (qz.mode === "practice") {
-          recordAnswer(qz.questions[qz.current], letter);
-          saveStore();
-        }
+        recordAnswer(qz.questions[qz.current], letter);
+        saveStore();
         render();
       });
     });
@@ -1068,7 +1098,7 @@
     } else if (e.key === "ArrowLeft") {
       const p = document.getElementById("btn-prev");
       if (p) p.click();
-    } else if (e.key === " " && state.quiz.mode === "exam") {
+    } else if (e.key === " " && false) {
       e.preventDefault();
       delete state.quiz.answers[state.quiz.current];
       render();
