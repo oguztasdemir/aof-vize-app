@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f2547" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AÖF Vize" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>AÖF Vize — 1.000 Soru & Yanlış Analizi</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="btn-home">
+        <div class="brand-logo">AÖF</div>
+        <div>
+          <div class="brand-title">AÖF Vize App</div>
+          <div class="brand-sub">Ünite 1–4 • 1.000 Soru & Yanlış Analizi</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-sm desktop-only" id="btn-nav-analytics">📊 Yanlış Analizi</button>
+        <button class="btn btn-sm" id="btn-theme" title="Tema Değiştir">🌙</button>
+        <button class="btn btn-sm btn-ghost" id="btn-reset" title="İlerlemeyi Sıfırla">🗑️</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="app"></main>
+
+  <nav class="bottom-nav" id="bottom-nav">
+    <button class="bnav-btn active" data-tab="home">
+      <span class="bnav-ico">🏠</span>
+      <span>Dersler</span>
+    </button>
+    <button class="bnav-btn" data-tab="analytics">
+      <span class="bnav-ico">📊</span>
+      <span>Yanlış Analizi</span>
+    </button>
+    <button class="bnav-btn" data-tab="wrongs">
+      <span class="bnav-ico">🔁</span>
+      <span>Yanlış Havuzu</span>
+    </button>
+  </nav>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
